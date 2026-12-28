@@ -1,11 +1,13 @@
 // Offline cache and notifications. Bump VERSION (and js/version.js) whenever a file changes.
-const VERSION = '2026.12.28.2', CACHE = `recon-${VERSION}`;
-const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './css/app.css', './vendor/firebase.js',
-  './js/app.js', './js/backend.js', './js/concepts.js', './js/push.js', './js/version.js',
+const VERSION = '2026.12.28.3', CACHE = `recon-${VERSION}`;
+const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './css/app.css',
+  './js/app.js', './js/local.js', './js/concepts.js', './js/push.js', './js/version.js',
   './fonts/dela-latin.woff2', './fonts/instrument-sans-normal-latin.woff2', './icons/192.png', './icons/512.png', './icons/badge.png'];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
-  await c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })));
+  // The account part is large: only devices that already use an account get it in advance.
+  const account = await caches.match('./vendor/firebase.js') ? ['./vendor/firebase.js', './js/backend.js'] : [];
+  await c.addAll([...SHELL, ...account].map((u) => new Request(u, { cache: 'reload' })));
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
