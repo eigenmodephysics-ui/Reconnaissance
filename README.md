@@ -1,0 +1,9 @@
+# Reconnaissance
+
+One illustrated concept a day: philosophy, psychology, economics and the history of science.
+A plain web app with no build step. It installs like a normal app, works offline and sends notifications.
+
+- **Accounts and data:** the Firebase project of Perceverance. Progress is stored under `users/{uid}/recon`, settings under `recon_meta`, phones under `recon_devices`. The Perceverance Firestore rules already cover them.
+- **Notifications:** sent by `scripts/recon.py` in the Perceverance repository, from the same loop that sends its own.
+- **Add a concept:** add an entry at the end of `js/concepts.js`. Never change an existing `id`, since progress is saved under it.
+- **After any change:** bump the version in `sw.js` and `js/version.js`, so phones update.
