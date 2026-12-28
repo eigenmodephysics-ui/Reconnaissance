@@ -1,6 +1,6 @@
 # Reconnaissance
 
-One illustrated concept a day: philosophy, psychology, economics and the history of science.
+One illustrated concept a day: philosophy, psychology, economics, the history of science, art, nature, mathematics and language.
 A plain web app with no build step. It installs like a normal app, works offline and sends notifications.
 
 - **Accounts and data:** the Firebase project of Perceverance. Progress is stored under `users/{uid}/recon`, settings under `recon_meta`, phones under `recon_devices`. The Perceverance Firestore rules already cover them.

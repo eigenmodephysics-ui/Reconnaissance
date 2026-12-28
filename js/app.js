@@ -6,7 +6,8 @@ import { pushSupported, isStandalone, enablePush, disablePush, isOn, testHere } 
 import { VERSION } from './version.js';
 
 const $=s=>document.querySelector(s), view=$('#view');
-const T={phil:'Philosophy',psy:'Psychology',eco:'Economics',sci:'History of science'}, GAP=[1,3,7,21,60];
+const T={phil:'Philosophy',psy:'Psychology',eco:'Economics',sci:'History of science',art:'Art',life:'Nature',math:'Mathematics',lang:'Language'}, GAP=[1,3,7,21,60];
+const skin=c=>c.t==='art'?'fine':c.t;   // .art is the drawing itself
 const iso=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const plus=(n,b=new Date())=>iso(new Date(b.getFullYear(),b.getMonth(),b.getDate()+n));
 const by=id=>CONCEPTS.find(c=>c.id===id);
@@ -52,17 +53,17 @@ function tail(c,mode){
 }
 function concept(c,back){
   const s=P[c.id]?.saved;
-  view.innerHTML=`<article class="${c.t}"><div class="hero"><div class="wrap"><div class="top">${back?'<button data-go="collection">Back to collection</button>':`<b>${config.appName}</b>`}${week()}</div>
+  view.innerHTML=`<article class="${skin(c)}"><div class="hero"><div class="wrap"><div class="top">${back?'<button data-go="collection">Back to collection</button>':`<b>${config.appName}</b>`}${week()}</div>
   <div class="two"><div class="label"><div>${art(c)}</div></div><div><h1>${c.n}</h1><p class="hook">${c.h}</p>
   <div class="under"><span>${T[c.t]}, ${Math.max(2,Math.round((c.body.join(' ')+c.ex+c.no).split(/\s+/).length/130))} min</span><button data-save="${c.id}" aria-pressed="${!!s}"><svg viewBox="0 0 18 22" aria-hidden="true"><path d="M2 2h14v18l-7-6-7 6Z" fill="${s?'currentColor':'none'}" stroke="currentColor" stroke-width="2.4"/></svg><span>${s?'Saved':'Save'}</span></button></div></div></div></div></div>
   <div class="read wrap">${c.body.map(p=>`<p>${p}</p>`).join('')}<h2>Use it</h2><p>${c.ex}</p><h2>Where it breaks</h2><p>${c.no}</p><p><a href="${c.src[1]}" target="_blank" rel="noopener">Go deeper: ${c.src[0]}</a></p></div>
   <section class="quiz"><div class="wrap" data-quiz="${c.id}" data-mode="read">${quiz(c,'read')}</div></section></article>`;
 }
 function collection(){
-  const F={all:'All',...T,saved:'Saved'}, L=CONCEPTS.filter(c=>filter==='all'||(filter==='saved'?P[c.id]?.saved:c.t===filter));
+  const F={all:'All',unread:'To read',saved:'Saved',...T}, L=CONCEPTS.filter(c=>filter==='all'||(filter==='saved'?P[c.id]?.saved:filter==='unread'?!read(c.id):c.t===filter));
   view.innerHTML=`<div class="wrap"><div class="head"><h1>Collection</h1><p>${CONCEPTS.filter(c=>read(c.id)).length} of ${CONCEPTS.length} read. Open any of them, in any order.</p></div>
   <div class="chips">${Object.entries(F).map(([k,v])=>`<button data-filter="${k}" aria-pressed="${k===filter}">${v}</button>`).join('')}</div>
-  ${L.length?`<div class="grid">${L.map(c=>`<button class="${c.t}" data-open="${c.id}"><span class="box">${art(c)}</span><span class="cap"><span>${c.n}</span>${match(read(c.id))}</span></button>`).join('')}</div>`:'<p class="none">Nothing saved yet. Tap Save on a concept to keep it here.</p>'}</div>`;
+  ${L.length?`<div class="grid">${L.map(c=>`<button class="${skin(c)}" data-open="${c.id}"><span class="box">${art(c)}</span><span class="cap"><span>${c.n}</span>${match(read(c.id))}</span></button>`).join('')}</div>`:`<p class="none">${filter==='unread'?'You have read them all.':'Nothing saved yet. Tap Save on a concept to keep it here.'}</p>`}</div>`;
 }
 function recall(){
   const d=ans?.mode==='recall'?by(ans.id):dueList()[0], any=Object.values(P).filter(x=>x.first&&x.due).map(x=>x.due).sort()[0];
