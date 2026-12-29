@@ -1,7 +1,7 @@
 // Offline cache and notifications. Bump VERSION (and js/version.js) whenever a file changes.
-const VERSION = '2026.12.28.3', CACHE = `recon-${VERSION}`;
+const VERSION = '2026.12.29', CACHE = `recon-${VERSION}`;
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './css/app.css',
-  './js/app.js', './js/local.js', './js/concepts.js', './js/push.js', './js/version.js',
+  './js/app.js', './js/local.js', './js/concepts.js', './js/i18n.js', './js/fr.js', './js/push.js', './js/version.js',
   './fonts/dela-latin.woff2', './fonts/instrument-sans-normal-latin.woff2', './icons/192.png', './icons/512.png', './icons/badge.png'];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(CACHE);

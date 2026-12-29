@@ -7,4 +7,5 @@ A plain web app with no build step. It installs like a normal app, works offline
 - **With an account:** the Firebase project of Perceverance. Progress is stored under `users/{uid}/recon`, settings under `recon_meta`, phones under `recon_devices`. The Perceverance Firestore rules already cover them.
 - **Notifications:** sent by `scripts/recon.py` in the Perceverance repository, from the same loop that sends its own.
 - **Add a concept:** add an entry at the end of `js/concepts.js`. Never change an existing `id`, since progress is saved under it.
+- **French:** `js/fr.js` holds the interface and the concepts. A new concept needs an entry there too, with the same `id`; without one it shows in English.
 - **After any change:** bump the version in `sw.js` and `js/version.js`, so phones update.

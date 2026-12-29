@@ -96,3 +96,6 @@ nav button{font-size:14px}
 .acts{display:flex;gap:18px}.under{flex-wrap:wrap}
 .fine-print{font-size:15px;line-height:1.45;max-width:34em;margin:16px 0 8px}
 .login .go{min-width:150px;justify-content:center}
+.langs{display:flex;gap:8px}.langs button{min-height:44px;padding:6px 15px;border:2px solid var(--line);font-weight:600;font-size:15px}
+.langs [aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.set .langs{margin-top:10px}.login .langs{margin:-8px 0 18px}.login .langs button{border-color:#fff}.login .langs [aria-pressed=true]{background:#fff;color:#1a1a3e}

@@ -6,6 +6,7 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
   collection, doc, onSnapshot, setDoc, deleteDoc,
 } from '../vendor/firebase.js';
+import { t } from './i18n.js';
 
 export function createBackend(cfg, { onUser, onData, onError }) {
   // A name of its own keeps the login and offline data apart from Perceverance, which
@@ -46,5 +47,5 @@ export function describeError(err) {
     'permission-denied': 'The database refused access for this account.',
     'unavailable': 'The database is unreachable. Your progress stays on this device and syncs later.',
   };
-  return map[err && err.code] || (err && err.message) || 'Something went wrong.';
+  return map[err && err.code] ? t(map[err.code]) : (err && err.message) || t('Something went wrong.');
 }
