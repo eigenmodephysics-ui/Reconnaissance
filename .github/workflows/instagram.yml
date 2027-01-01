@@ -1,0 +1,41 @@
+# Posts one concept a day on Instagram. Off until you choose "3. Start posting every day" in the Actions tab.
+name: Instagram
+on:
+  schedule:
+    - cron: '7 17 * * *'
+      timezone: 'Europe/Madrid'
+    # Second chance, if GitHub skipped the first one. It does nothing when the day's concept is already posted.
+    - cron: '37 19 * * *'
+      timezone: 'Europe/Madrid'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What should the robot do?
+        type: choice
+        default: 1. Check only, post nothing
+        options:
+          - 1. Check only, post nothing
+          - 2. Post the next one now
+          - 3. Start posting every day
+          - 4. Stop posting every day
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: instagram
+jobs:
+  instagram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node instagram/robot.mjs
+        env:
+          ROBOT_ACTION: ${{ inputs.action || 'daily' }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          INSTAGRAM_ACCOUNT: ${{ vars.INSTAGRAM_ACCOUNT }}
+          INSTAGRAM_LANGUAGE: en
+          GITHUB_TOKEN: ${{ github.token }}
