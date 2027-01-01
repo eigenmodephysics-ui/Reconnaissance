@@ -1,5 +1,5 @@
 // Offline cache and notifications. Bump VERSION (and js/version.js) whenever a file changes.
-const VERSION = '2027.01.01', CACHE = `recon-${VERSION}`;
+const VERSION = '2027.01.01b', CACHE = `recon-${VERSION}`;
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/local.js', './js/account.js', './js/concepts.js', './js/i18n.js', './js/fr.js', './js/push.js', './js/version.js',
   './fonts/dela-latin.woff2', './fonts/instrument-sans-normal-latin.woff2', './icons/192.png', './icons/512.png', './icons/badge.png'];

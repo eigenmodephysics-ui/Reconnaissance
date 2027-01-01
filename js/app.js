@@ -1,7 +1,7 @@
 // Reconnaissance: one illustrated concept a day. Views, quiz and spaced recall.
 import { config } from '../config.js';
 import { CONCEPTS } from './concepts.js';
-import { createLocal, wipeLocal } from './local.js';
+import { createLocal, wipeLocal, backupText, restoreLocal } from './local.js';
 import { createAccount } from './account.js';
 import { pushSupported, isStandalone, enablePush, disablePush, isOn, testHere } from './push.js';
 import { VERSION } from './version.js';
@@ -138,6 +138,8 @@ document.addEventListener('click',e=>{
   else if(d.install)install()
   else if(d.share){begun=true;share(d.share)}
   else if(d.wipe)wipe(b)
+  else if(d.backup)backup()
+  else if(d.restore)pickBackup()
   else if(d.reset)reset()
   else if(d.open)go('c-'+d.open);
   else if(d.filter){filter=d.filter;const x=$('.chips').scrollLeft;draw(false);$('.chips').scrollLeft=x}
@@ -188,7 +190,7 @@ function landing(){
   <p class="lead">${t('One illustrated idea a day, in about three minutes. Then one question, so it stays.')}</p>
   <button class="go" data-start="1">${t('Start')}</button>
   <p class="fine-print">${t('No account and no ads. Your progress is saved on this device.')}${ios&&!isStandalone()?' '+t('On iPhone, first tap Share, then Add to Home Screen, and start from there. Safari can erase progress after a week without a visit.'):''}</p>
-  <button class="link" data-form="open">${t('I have an account')}</button></div></div>`;
+  <p style="display:flex;flex-wrap:wrap;gap:4px 24px;margin:0"><button class="link" data-restore="1">${t('Restore a backup')}</button><button class="link" data-form="open">${t('I have an account')}</button></p></div></div>`;
   bar('--r',document.documentElement);
 }
 function login(){
@@ -220,10 +222,30 @@ async function share(id){
   if(navigator.share){try{await navigator.share({title:c?c.n:config.appName,text,url});return}catch(x){if(x.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(url);say(t('Link copied.'))}catch{say(url)}
 }
-// Two taps, since nothing can bring the progress back.
+// On a phone the share window offers Files, Drive, WhatsApp or email. Elsewhere the file is downloaded.
+async function backup(){
+  const f=new File([backupText(P,iso())],`Reconnaissance backup ${iso()}.txt`,{type:'text/plain'});
+  if(matchMedia('(pointer: coarse)').matches&&navigator.canShare?.({files:[f]})){
+    try{await navigator.share({files:[f]})}catch(x){if(x.name==='AbortError')return;download(f)}
+  }else download(f);
+  store.set('recon.backup',iso());say(t('Backup made. Keep the file somewhere other than this device.'));
+  if(location.hash==='#settings'&&mode==='local')settingsView();
+}
+function download(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60e3)}
+const picker=Object.assign(document.createElement('input'),{type:'file',accept:'.txt,text/plain'});
+function pickBackup(){picker.value='';picker.click()}
+picker.addEventListener('change',async()=>{
+  const f=picker.files[0];if(!f)return;
+  try{
+    const n=restoreLocal(await f.text(),CONCEPTS.map(c=>c.id));
+    ans=null;cur=null;shown=null;noted.clear();loaded=false;startLocal();
+    say(t(n===1?'1 concept restored.':'{n} concepts restored.',{n}));
+  }catch(x){say(describeError(x))}
+});
+// Two taps, since only a backup can bring the progress back.
 function wipe(b){
   if(b.dataset.wipe==='1'){b.dataset.wipe='2';b.textContent=t('Tap again to erase');return}
-  wipeLocal();store.set('recon.mode','');store.set('recon.left','');location.hash='';location.reload();
+  wipeLocal();store.set('recon.mode','');store.set('recon.left','');store.set('recon.backup','');location.hash='';location.reload();
 }
 function installHelp(){
   if(isStandalone())return '';
@@ -242,6 +264,8 @@ async function settingsView(){
   if(mode==='local'){
     view.innerHTML=`<div class="wrap set"><div class="head"><h1>${t('Settings')}</h1></div>${langRow()}${shareRow()}${installHelp()}
     <h2>${t('Your progress')}</h2><div class="row"><div>${t('Saved on this device only')}<small>${t('Clearing the browser data erases it.')} ${ios&&!isStandalone()?t('Safari can also erase it after a week without a visit, unless the app is on the Home Screen.')+' ':''}${t('Daily notifications are not available without an account.')}</small></div></div>
+    <div class="row"><div>${t('Save a backup')}<small>${t('A small file to keep in your email or cloud, for when you change phone.')} ${store.get('recon.backup')?t('Last one: {d}.',{d:new Date(store.get('recon.backup')+'T12:00').toLocaleDateString(lang==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'long'})}):t('None yet.')}</small></div><button class="go" data-backup="1">${t('Save file')}</button></div>
+    <div class="row"><div>${t('Restore a backup')}<small>${t('It adds to what is already here.')}</small></div><button class="link" data-restore="1">${t('Choose file')}</button></div>
     <p style="margin-top:14px;display:flex;flex-wrap:wrap;gap:4px 24px"><button class="link" data-wipe="1">${t('Erase my progress')}</button><button class="link" data-form="open">${t('I have an account')}</button></p>
     <p style="color:var(--soft);font-size:15px">${t('Version {v}',{v:VERSION})}</p></div>`;
     return;
