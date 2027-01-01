@@ -8,7 +8,7 @@ import { VERSION } from './version.js';
 import { t, lang, loadLang, LANGS } from './i18n.js';
 
 const $=s=>document.querySelector(s), view=$('#view');
-const T={phil:'Philosophy',psy:'Psychology',eco:'Economics',sci:'History of science',art:'Art',life:'Nature',math:'Mathematics',lang:'Language'}, GAP=[1,3,7,21,60];
+const T={phil:'Philosophy',psy:'Psychology',eco:'Economics',sci:'History of science',art:'Art',life:'Nature',math:'Mathematics',lang:'Language',geo:'Earth and space',bod:'The human body',inv:'Inventions',hist:'History',mus:'Music'}, GAP=[1,3,7,21,60];
 const skin=c=>c.t==='art'?'fine':c.t;   // .art is the drawing itself
 const iso=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const plus=(n,b=new Date())=>iso(new Date(b.getFullYear(),b.getMonth(),b.getDate()+n));
@@ -134,7 +134,8 @@ document.addEventListener('click',e=>{
   else if(d.out)signOut()
   else if(d.start)startLocal()
   else if(d.lang)setLang(d.lang)
-  else if(d.form){form=d.form==='open';mode='new';signedIn=null;loaded=false;P={};if(form)account().connect().catch(x=>say(describeError(x)));draw();scrollTo(0,0)}
+  else if(d.form==='close'&&store.get('recon.mode')==='local'){form=false;history.replaceState(null,'','#settings');startLocal()}   // back where the link is
+  else if(d.form){form=d.form==='open';if(form)history.replaceState(null,'','#today');mode='new';signedIn=null;loaded=false;P={};if(form)account().connect().catch(x=>say(describeError(x)));draw();scrollTo(0,0)}
   else if(d.install)install()
   else if(d.share){begun=true;share(d.share)}
   else if(d.wipe)wipe(b)
@@ -185,12 +186,14 @@ function bar(name,el){
 const cfg=()=>({daily:true,at:'09:00',evening:false,eveningAt:'20:30',...settings});
 function saveSettings(p){settings={...settings,...p};back.set('recon_meta','settings',settings)}
 
+// The account is for the few who have one: a small line in Settings, and here only where one was used before.
+const knowsAccount=()=>!!store.get('recon.email');
 function landing(){
   view.innerHTML=`<div class="login phil"><div class="wrap">${langPick()}<div class="label"><div>${art(by('recurrence'))}</div></div><h1>${config.appName}</h1>
   <p class="lead">${t('One illustrated idea a day, in about three minutes. Then one question, so it stays.')}</p>
   <button class="go" data-start="1">${t('Start')}</button>
   <p class="fine-print">${t('No account and no ads. Your progress is saved on this device.')}${ios&&!isStandalone()?' '+t('On iPhone, first tap Share, then Add to Home Screen, and start from there. Safari can erase progress after a week without a visit.'):''}</p>
-  <p style="display:flex;flex-wrap:wrap;gap:4px 24px;margin:0"><button class="link" data-restore="1">${t('Restore a backup')}</button><button class="link" data-form="open">${t('I have an account')}</button></p></div></div>`;
+  <p style="display:flex;flex-wrap:wrap;gap:4px 24px;margin:0"><button class="link" data-restore="1">${t('Restore a backup')}</button>${knowsAccount()?`<button class="link" data-form="open">${t('I have an account')}</button>`:''}</p></div></div>`;
   bar('--r',document.documentElement);
 }
 function login(){
@@ -266,8 +269,8 @@ async function settingsView(){
     <h2>${t('Your progress')}</h2><div class="row"><div>${t('Saved on this device only')}<small>${t('Clearing the browser data erases it.')} ${ios&&!isStandalone()?t('Safari can also erase it after a week without a visit, unless the app is on the Home Screen.')+' ':''}${t('Daily notifications are not available without an account.')}</small></div></div>
     <div class="row"><div>${t('Save a backup')}<small>${t('A small file to keep in your email or cloud, for when you change phone.')} ${store.get('recon.backup')?t('Last one: {d}.',{d:new Date(store.get('recon.backup')+'T12:00').toLocaleDateString(lang==='fr'?'fr-FR':'en-GB',{day:'numeric',month:'long'})}):t('None yet.')}</small></div><button class="go" data-backup="1">${t('Save file')}</button></div>
     <div class="row"><div>${t('Restore a backup')}<small>${t('It adds to what is already here.')}</small></div><button class="link" data-restore="1">${t('Choose file')}</button></div>
-    <p style="margin-top:14px;display:flex;flex-wrap:wrap;gap:4px 24px"><button class="link" data-wipe="1">${t('Erase my progress')}</button><button class="link" data-form="open">${t('I have an account')}</button></p>
-    <p style="color:var(--soft);font-size:15px">${t('Version {v}',{v:VERSION})}</p></div>`;
+    <p style="margin-top:14px;display:flex;flex-wrap:wrap;gap:4px 24px"><button class="link" data-wipe="1">${t('Erase my progress')}</button></p>
+    <p class="foot"><span>${t('Version {v}',{v:VERSION})}</span><button data-form="open">${t('I have an account')}</button></p></div>`;
     return;
   }
   const s=cfg(), ok=pushSupported(), on=ok&&await isOn();
@@ -323,7 +326,9 @@ function startLocal(){
   back=createLocal(handlers);back.open();
 }
 let theAccount=null;
-const account=()=>back=theAccount??=createAccount(config.firebase,handlers);
+// Its answers can come late, after the person went back to using the app without an account: then they are ignored.
+const ofAccount=Object.fromEntries(Object.entries(handlers).map(([k,f])=>[k,(...a)=>{if(back===theAccount)f(...a)}]));
+const account=()=>back=theAccount??=createAccount(config.firebase,ofAccount);
 const known=store.get('recon.mode')??(store.get('recon.email')?'account':'');
 // First visit: the language of the phone. People who already use the app stay in English until they choose.
 const first=store.get('recon.lang')??(!known&&/^fr/i.test(navigator.language||'')?'fr':'en');

@@ -11,8 +11,8 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 "Instrument
 h1,h2,h3{font-family:"Dela Gothic One","Arial Black",sans-serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
 p{margin:0 0 1em}a{color:inherit}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start}
-:focus-visible{outline:3px solid var(--b);outline-offset:3px}.phil :focus-visible,.sci :focus-visible,.life :focus-visible,.math :focus-visible{outline-color:var(--y)}
-.phil{--g:var(--r);--on:#fff}.psy{--g:var(--p);--on:var(--i)}.eco{--g:var(--y);--on:var(--i)}.sci{--g:var(--b);--on:#fff}.fine{--g:#ff8b2b;--on:var(--i)}.life{--g:var(--gr);--on:#fff}.math{--g:#5138a8;--on:#fff}.lang{--g:#8fd5ea;--on:var(--i)}
+:focus-visible{outline:3px solid var(--b);outline-offset:3px}.phil :focus-visible,.sci :focus-visible,.life :focus-visible,.math :focus-visible,.geo :focus-visible,.hist :focus-visible,.mus :focus-visible{outline-color:var(--y)}
+.phil{--g:var(--r);--on:#fff}.psy{--g:var(--p);--on:var(--i)}.eco{--g:var(--y);--on:var(--i)}.sci{--g:var(--b);--on:#fff}.fine{--g:#ff8b2b;--on:var(--i)}.life{--g:var(--gr);--on:#fff}.math{--g:#5138a8;--on:#fff}.lang{--g:#8fd5ea;--on:var(--i)}.geo{--g:#0f6673;--on:#fff}.bod{--g:#ffb59e;--on:var(--i)}.inv{--g:#c8da4f;--on:var(--i)}.hist{--g:#84472a;--on:#fff}.mus{--g:#9a3aa8;--on:#fff}
 .art{display:block;width:100%;aspect-ratio:320/300}
 .art .i{fill:var(--i)}.art .r{fill:var(--r)}.art .y{fill:var(--y)}.art .b{fill:var(--b)}.art .p{fill:var(--p)}.art .w{fill:var(--w)}.art .g{fill:var(--gr)}
 .art .s,.art .sw{fill:none;stroke:var(--i);stroke-width:7}.art .sw{stroke:#fff}
@@ -99,3 +99,4 @@ nav button{font-size:14px}
 .langs{display:flex;gap:8px}.langs button{min-height:44px;padding:6px 15px;border:2px solid var(--line);font-weight:600;font-size:15px}
 .langs [aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .set .langs{margin-top:10px}.login .langs{margin:-8px 0 18px}.login .langs button{border-color:#fff}.login .langs [aria-pressed=true]{background:#fff;color:#1a1a3e}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;align-items:center;margin:26px 0 0;color:var(--soft);font-size:15px}.foot button{min-height:44px}
