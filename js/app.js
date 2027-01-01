@@ -2,6 +2,7 @@
 import { config } from '../config.js';
 import { CONCEPTS } from './concepts.js';
 import { createLocal, wipeLocal } from './local.js';
+import { createAccount } from './account.js';
 import { pushSupported, isStandalone, enablePush, disablePush, isOn, testHere } from './push.js';
 import { VERSION } from './version.js';
 import { t, lang, loadLang, LANGS } from './i18n.js';
@@ -12,22 +13,23 @@ const skin=c=>c.t==='art'?'fine':c.t;   // .art is the drawing itself
 const iso=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const plus=(n,b=new Date())=>iso(new Date(b.getFullYear(),b.getMonth(),b.getDate()+n));
 const by=id=>CONCEPTS.find(c=>c.id===id);
-let P={}, filter='all', more=false, ans=null, timer, mode='new', form=false, signedIn=null, loaded=false, settings={}, state={}, back=null;   // P: id -> {first, box, due, saved}
+let P={}, filter='all', ans=null, timer, mode='new', form=false, signedIn=null, loaded=false, settings={}, state={}, back=null;   // P: id -> {seen, first, box, due, saved}
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-let describeError=x=>x?.message||t('Something went wrong.'), installer=null;
+const describeError=x=>x?.message||t('Something went wrong.');
+let installer=null;
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 // Chrome offers its install window once: keep it for our own button.
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;if(location.hash==='#settings'&&loaded)settingsView()});
 addEventListener('appinstalled',()=>{installer=null;say(t('Installed. You will find it with your other apps.'));if(location.hash==='#settings'&&loaded)settingsView()});
 const say=t=>{const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(timer);timer=setTimeout(()=>m.hidden=true,4500)};
 function put(id,ch){
-  P[id]={...P[id],...ch}; back.set('recon',id,P[id]); report();
+  P[id]={...P[id],...ch}; back.set('recon',id,ch,true); report();
 }
-// What the notification sender needs to know: the next concept and the last day read.
-let switching=false, autoReports=0;
+// What the notification sender needs to know: the concept of the next opening and the last day read.
+let switching=false, autoReports=0, metaKnown=false;
 function report(force=false){
-  if(!loaded||switching||(mode==='account'&&state.lang&&state.lang!==lang))return;
-  const nx=CONCEPTS.find(c=>!read(c.id)), last=Object.values(P).map(x=>x.first||'').sort().pop()||'';
+  if(!loaded||!metaKnown||switching||(mode==='account'&&state.lang&&state.lang!==lang))return;
+  const nx=next(), last=Object.values(P).map(x=>x.first||'').sort().pop()||'';
   const s={title:nx?.n||'',hook:nx?.h||'',last,lang};
   if(force||Object.keys(s).some(k=>s[k]!==state[k])){state=s;back.set('recon_meta','state',s)}
 }
@@ -50,10 +52,22 @@ async function followLang(){
 const langPick=()=>`<div class="langs" role="group" aria-label="Language, langue">${Object.entries(LANGS).map(([k,v])=>`<button data-lang="${k}" lang="${k}" aria-pressed="${k===lang}">${v}</button>`).join('')}</div>`;
 const read=id=>!!P[id]?.first;
 const dueList=()=>CONCEPTS.filter(c=>read(c.id)&&(P[c.id].due||'9')<=iso());
+// Every opening brings a concept never shown before. When all have been shown, the unanswered ones
+// come round again, the oldest first. An answered one only comes back in Recall.
+let cur=null, shown=null, begun=false, since=0;   // the concept of this opening; the one on screen, and whether it is being read
+const noted=new Set();
+const next=()=>{
+  const L=CONCEPTS.filter(c=>!read(c.id)&&c.id!==cur);
+  return L.find(c=>!P[c.id]?.seen)||L.sort((a,b)=>P[a.id].seen-P[b.id].seen)[0]||(cur&&!read(cur)?by(cur):undefined);
+};
+const now=()=>cur&&!read(cur)?by(cur):next();
 function todays(){
-  const n=iso(), d=CONCEPTS.filter(c=>P[c.id]?.first===n);
-  if(d.length&&!more)return d[d.length-1];
-  return CONCEPTS.find(c=>!read(c.id));
+  if(ans?.mode==='read'&&ans.id===cur)return by(cur);   // its answer is on screen
+  const c=now();cur=c?c.id:null;return c;
+}
+function note(c){
+  if(shown!==c.id){shown=c.id;begun=false;since=Date.now()}
+  if(!document.hidden&&!read(c.id)&&!noted.has(c.id)){noted.add(c.id);put(c.id,{seen:Date.now()})}
 }
 const art=c=>`<svg class="art" viewBox="0 0 320 300" aria-hidden="true"><rect class="${c.bg}" width="320" height="300"/>${c.art}</svg>`;
 const match=(lit,cls='')=>`<svg class="${cls}" viewBox="0 0 9 32" aria-hidden="true">${lit?`<g class="flame"><path d="M4.5-7Q13 2 9.5 8q-5 5-10 0Q-3 2 4.5-7Z" fill="#ffc72c" stroke="#1a1a3e" stroke-width="1.5"/><path d="M4.5 1q4 4 2 7-2 2-4 0-2-3 2-7Z" fill="#d62f21"/></g>`:'<ellipse cx="4.5" cy="5" rx="4.5" ry="5" fill="#d62f21" stroke="#fff" stroke-width="1.3"/>'}<path d="M2.5 10h4v22h-4z" fill="${lit?'#1a1a3e':'#fff'}" stroke="${lit?'#fff':'#1a1a3e'}" stroke-width="1"/></svg>`;
@@ -69,7 +83,7 @@ function quiz(c,mode){
   (d?`<div class="after" id="after" tabindex="-1">${match(d.k===0||mode==='read')}<div><p><b>${t(d.k===0?'Right.':'Not quite.')}</b> ${c.w}</p>${tail(c,mode)}</div></div>`:'');
 }
 function tail(c,mode){
-  const day=P[c.id]?.due, left=dueList().length, nx=CONCEPTS.find(x=>!read(x.id));
+  const day=P[c.id]?.due, left=dueList().length, nx=now();
   const n=Math.round((new Date(day+'T12:00')-new Date(iso()+'T12:00'))/864e5);
   const again=day>iso()?`<p>${n===1?t('This question comes back tomorrow in Recall.'):t('This question comes back in {n} days in Recall.',{n})}</p>`:'';
   const add=installer&&!isStandalone()?`<p><button class="link" data-install="1">${t('Install the app on this device')}</button></p>`:'';
@@ -84,6 +98,7 @@ function concept(c,back){
   <div class="under"><span>${t(T[c.t])}, ${Math.max(2,Math.round((c.body.join(' ')+c.ex+c.no).split(/\s+/).length/130))} min</span><span class="acts"><button data-share="${c.id}"><svg viewBox="0 0 18 22" aria-hidden="true"><path d="M9 14V2M4.5 6 9 1.8 13.5 6M4 10H2v10h14V10h-2" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>${t('Share')}</span></button><button data-save="${c.id}" aria-pressed="${!!s}"><svg viewBox="0 0 18 22" aria-hidden="true"><path d="M2 2h14v18l-7-6-7 6Z" fill="${s?'currentColor':'none'}" stroke="currentColor" stroke-width="2.4"/></svg><span>${t(s?'Saved':'Save')}</span></button></span></div></div></div></div></div>
   <div class="read wrap">${c.body.map(p=>`<p>${p}</p>`).join('')}<h2>${t('Use it')}</h2><p>${c.ex}</p><h2>${t('Where it breaks')}</h2><p>${c.no}</p><p><a href="${c.src[1]}" target="_blank" rel="noopener">${t('Go deeper: {s}',{s:c.src[0]})}</a></p></div>
   <section class="quiz"><div class="wrap" data-quiz="${c.id}" data-mode="read">${quiz(c,'read')}</div></section></article>`;
+  note(c);
 }
 function collection(){
   const F={all:'All',unread:'To read',saved:'Saved concepts',...T}, L=CONCEPTS.filter(c=>filter==='all'||(filter==='saved'?P[c.id]?.saved:filter==='unread'?!read(c.id):c.t===filter));
@@ -109,39 +124,56 @@ function draw(top=true){
   bar(g,el);
   if(top)scrollTo(0,0);
 }
-const go=h=>{ans=null;if(location.hash.slice(1)===h)draw();else location.hash=h};
+const go=h=>{ans=null;history.scrollRestoration='auto';if(location.hash.slice(1)===h)draw();else location.hash=h};   // going back finds its place again
 addEventListener('hashchange',()=>{ans=null;draw()});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.go){more=false;go(d.go)}
+  if(d.go)go(d.go)
   else if(d.push)pushClick(d.push,b)
   else if(d.sw){saveSettings({[d.sw]:!cfg()[d.sw]});draw(false);view.querySelector(`[data-sw=${d.sw}]`).focus()}
   else if(d.out)signOut()
   else if(d.start)startLocal()
   else if(d.lang)setLang(d.lang)
-  else if(d.form){form=d.form==='open';mode='new';signedIn=null;loaded=false;P={};if(form)startAccount().catch(x=>say(x.message));draw();scrollTo(0,0)}
+  else if(d.form){form=d.form==='open';mode='new';signedIn=null;loaded=false;P={};if(form)account().connect().catch(x=>say(describeError(x)));draw();scrollTo(0,0)}
   else if(d.install)install()
-  else if(d.share)share(d.share)
+  else if(d.share){begun=true;share(d.share)}
   else if(d.wipe)wipe(b)
   else if(d.reset)reset()
   else if(d.open)go('c-'+d.open);
   else if(d.filter){filter=d.filter;const x=$('.chips').scrollLeft;draw(false);$('.chips').scrollLeft=x}
-  else if(d.save){put(d.save,{saved:!P[d.save]?.saved});draw(false);view.querySelector('[data-save]').focus()}
-  else if(d.next==='more'){more=true;go('today')}
+  else if(d.save){begun=true;put(d.save,{saved:!P[d.save]?.saved});draw(false);view.querySelector('[data-save]').focus()}
+  else if(d.next==='more')go('today')
   else if(d.next==='recall'){ans=null;draw()}
   else if(d.ans){
     const q=b.closest('[data-quiz]'), id=q.dataset.quiz, k=+d.ans, mode=q.dataset.mode, o=P[id]||{};
     const box=k===0?(mode==='recall'?Math.min((o.box??-1)+1,4):o.box??0):0;
     if(mode==='recall'||!o.first)put(id,{first:o.first||iso(),box,due:plus(GAP[box])});
-    ans={id,k,mode}; if(mode==='read')more=false;
+    ans={id,k,mode};
     q.innerHTML=quiz(by(id),mode);
     const w=view.querySelector('.week');if(w)w.outerHTML=week();
     const n=dueList().length;$('#due').hidden=!n;$('#due').textContent=n;
     $('#after').focus({preventScroll:true});$('#after').scrollIntoView({block:'nearest'});
   }
 });
-// A new day while the app stayed open: refresh when the person comes back.
-let day=iso();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&iso()!==day){day=iso();more=false;ans=null;draw()}});
+// Coming back to the app counts as opening it. Only what was left in the middle a moment ago stays:
+// a concept being read and not answered yet, or the other pages.
+const soon=l=>Date.now()-l.at<10*60e3, reading=l=>!!l&&l.begun&&!l.done&&soon(l), onToday=()=>['','#today'].includes(location.hash);
+let left=null, day=iso();   // how the app was left: what was on screen, and when
+function reopen(){cur=null;shown=null;ans=null;noted.clear();if(!onToday())history.replaceState(null,'','#today');draw()}
+document.addEventListener('visibilitychange',()=>{
+  if(!loaded)return;
+  if(document.hidden){
+    const id=view.querySelector('[data-mode=read]')?.dataset.quiz;
+    begun||=scrollY>150||Date.now()-since>20e3;   // scrolled, or looked at for a while
+    left={id,begun:!!id&&begun,done:!!ans,y:Math.round(scrollY),hash:location.hash,at:Date.now()};
+    store.set('recon.left',JSON.stringify(left));return;
+  }
+  const l=left, stay=!l||(l.id?reading(l):soon(l)&&!(l.done&&!dueList().length));
+  if(!stay)reopen();
+  else if(l?.done){ans=null;draw()}   // Recall: on to the next question
+  else if(!l||iso()!==day)draw(false);   // opened in the background until now, or a new day
+  day=iso();
+});
 
 // The phone's status bar takes the colour of the screen.
 function bar(name,el){
@@ -171,14 +203,17 @@ function login(){
 const fail=t=>{$('#err').textContent=t;$('#err').hidden=false};
 document.addEventListener('submit',async e=>{
   e.preventDefault(); const b=e.target.querySelector('.go'), m=$('#email').value.trim(); $('#err').hidden=true; b.disabled=true; b.textContent=t('Signing in');
-  try{await startAccount(); await back.signIn(m,$('#pw').value); store.set('recon.email',m); store.set('recon.mode','account')}
+  try{await account().signIn(m,$('#pw').value); store.set('recon.email',m); store.set('recon.mode','account')}
   catch(x){fail(describeError(x)); b.disabled=false; b.textContent=t('Sign in')}
 });
 async function reset(){
   const m=$('#email').value.trim(); if(!m)return fail(t('Type your email first, then tap the link again.'));
-  try{await startAccount();await back.resetPassword(m);fail(t('Check your inbox for a link to choose a new password.'))}catch(x){fail(describeError(x))}
+  try{await account().resetPassword(m);fail(t('Check your inbox for a link to choose a new password.'))}catch(x){fail(describeError(x))}
 }
-async function signOut(){try{await disablePush(back)}catch{} store.set('recon.mode','');form=false;await back.signOut()}
+async function signOut(){
+  try{await disablePush(back)}catch{}
+  form=false;try{await back.signOut();store.set('recon.mode','')}catch(x){say(describeError(x))}
+}
 async function install(){if(!installer)return;const p=installer;installer=null;p.prompt();await p.userChoice;if(location.hash==='#settings')settingsView()}
 async function share(id){
   const c=by(id), url=new URL('./',location.href).href+(c?'#c-'+c.id:''), text=c?c.h:t('One illustrated idea a day. Free, no account.');
@@ -188,7 +223,7 @@ async function share(id){
 // Two taps, since nothing can bring the progress back.
 function wipe(b){
   if(b.dataset.wipe==='1'){b.dataset.wipe='2';b.textContent=t('Tap again to erase');return}
-  wipeLocal();store.set('recon.mode','');location.hash='';location.reload();
+  wipeLocal();store.set('recon.mode','');store.set('recon.left','');location.hash='';location.reload();
 }
 function installHelp(){
   if(isStandalone())return '';
@@ -236,21 +271,23 @@ async function pushClick(k,b){
   if(location.hash==='#settings')settingsView();else if(k==='on'&&Notification.permission==='granted')b.closest('p').remove();else b.disabled=false;
 }
 
+// What the screen depends on, to redraw only when another device changed it.
+const sum=()=>JSON.stringify(CONCEPTS.map(({id})=>{const p=P[id]||{};return [p.first,p.box,p.due,p.saved]}));
 const handlers={
   onUser(u){
     if(!u&&form){signedIn=null;return}   // the sign-in form is open: keep what is typed
-    signedIn=!!u;if(u){mode=u.local?'local':'account';form=false}else{mode='new';P={};loaded=false;settings={};state={};ans=null}draw();
+    if(u&&loaded&&mode==='account')return;   // opened from the copy on this device: already on screen
+    signedIn=!!u;if(u){mode=u.local?'local':'account';form=false}else{mode='new';P={};loaded=false;settings={};state={};metaKnown=false;ans=null;cur=null;noted.clear()}draw();
   },
   onData(name,docs,fromCache){
     if(name==='recon_meta'){
       const g=id=>{const d=docs.find(x=>x.id===id);if(!d)return{};const{id:_,...r}=d;return r};
-      settings=g('settings');state=g('state');followLang();if(loaded&&!fromCache)autoReport();return;
+      settings=g('settings');state=g('state');metaKnown=true;followLang();if(loaded&&!fromCache)autoReport();return;
     }
-    const n=Object.fromEntries(docs.map(({id,...d})=>[id,d])), was=JSON.stringify(P), first=!loaded;
-    // An empty offline cache says nothing about the server: wait for it, unless there is no network.
-    if(first&&fromCache&&!docs.length&&navigator.onLine)return;
-    P=n;loaded=true;
-    if(first)draw();else if(JSON.stringify(P)!==was&&!ans&&scrollY<40&&location.hash!=='#settings')draw(false);
+    const was=sum(), first=!loaded;
+    P=Object.fromEntries(docs.map(({id,...d})=>[id,d]));loaded=true;
+    if(first){draw();if(resume&&shown===resume.id)scrollTo(0,resume.y);resume=null}
+    else if(sum()!==was&&!ans&&scrollY<40&&location.hash!=='#settings')draw(false);
     if(!fromCache)autoReport();
   },
   onError:x=>say(describeError(x)),
@@ -261,17 +298,20 @@ function startLocal(){
   navigator.storage?.persist?.().catch(()=>{});
   back=createLocal(handlers);back.open();
 }
-let account=null;
-async function startAccount(){
-  account??=import('./backend.js').then(m=>{describeError=m.describeError;return back=m.createBackend(config.firebase,handlers)})
-    .catch(()=>{account=null;throw new Error(t('No connection. Check your internet and try again.'))});
-  back=await account;
-}
+let theAccount=null;
+const account=()=>back=theAccount??=createAccount(config.firebase,handlers);
 const known=store.get('recon.mode')??(store.get('recon.email')?'account':'');
 // First visit: the language of the phone. People who already use the app stay in English until they choose.
 const first=store.get('recon.lang')??(!known&&/^fr/i.test(navigator.language||'')?'fr':'en');
 try{await loadLang(first);store.set('recon.lang',first)}catch{/* English */}
-if(known==='account'){mode='account';draw();startAccount().catch(x=>say(x.message))}
+// A concept left half-read a moment ago is still there. Otherwise the phone may reopen the app on the
+// concept where it was left: that is an opening like any other.
+let resume=null, last=null;
+try{last=JSON.parse(store.get('recon.left'))}catch{}
+history.scrollRestoration='manual';   // a reload must not scroll a new concept to where the last one was
+if(reading(last)&&(onToday()||location.hash===last.hash)){resume=last;cur=last.id}
+else if(isStandalone()&&last?.id&&location.hash===last.hash)history.replaceState(null,'','#today');
+if(known==='account'){mode='account';draw();account().open().catch(x=>say(describeError(x)))}
 else if(known==='local'||by(location.hash.slice(3)))startLocal();   // a shared concept opens at once
 else draw();
 

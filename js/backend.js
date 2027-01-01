@@ -31,7 +31,7 @@ export function createBackend(cfg, { onUser, onData, onError }) {
     signIn: (e, p) => signInWithEmailAndPassword(auth, e, p),
     resetPassword: (e) => sendPasswordResetEmail(auth, e),
     signOut: () => signOut(auth),
-    set: (col, id, data) => setDoc(at(col, id), data).catch(onError),
+    set: (col, id, data, merge) => setDoc(at(col, id), data, { merge: !!merge }).catch(onError),
     remove: (col, id) => deleteDoc(at(col, id)).catch(onError),
   };
 }

@@ -15,7 +15,7 @@ export function createLocal({ onUser, onData, onError }) {
       onData('recon_meta', list('recon_meta'), false);
       onData('recon', list('recon'), false);
     },
-    set(col, id, v) { (d[col] ??= {})[id] = v; save(); },
+    set(col, id, v, merge) { (d[col] ??= {})[id] = merge ? { ...d[col][id], ...v } : v; save(); },
     remove(col, id) { if (d[col]) delete d[col][id]; save(); },
   };
 }
